@@ -6,9 +6,9 @@ POST http://localhost:1234/messages/register
 Content-Type: application/json
 
 {
-    "username": "Laura",
-    "name": "Laura Perez",
-    "password": "1Au6N",
+    "username": "Pedro",
+    "name": "Pedro Perez",
+    "password": "P3dR0wu",
     "email" : "michael.mendezb27@gmail.com"
 }
 

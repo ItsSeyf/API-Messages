@@ -32,7 +32,7 @@ await db.execute('Create table if not exists users ( id integer primary key auto
 await db.execute('Create unique index if not exists I_username on users(username)')
 
 await db.execute(
-    'Create table if not exists messages ( id integer primary key autoincrement,sender Varchar(100), receiver varchar(100), messages text, created_at text)')
+    'Create table if not exists messages ( id integer primary key autoincrement,sender Varchar(100), receiver varchar(100), messages text, created_at text, edited integer default 0, viewed integer default 0)')
 
 await db.execute(
     'Create table if not exists blocked ( id integer primary key autoincrement, username varchar(100), blocked_user varchar(100), constraint fk_blocked foreign key (username) references users(username), constraint fk_blockedU foreign key (blocked_user) references users(username))')
@@ -44,8 +44,13 @@ export class MessagesModel {
     static async getALL({ input }) {
         try {
             if (input.username && input.receiver) {
+                const update = await db.execute({
+                    sql: 'update messages set viewed = 1 where sender=:receiver and viewed = 0 and receiver = :sender',
+                    args: {username: input.username, receiver: input.receiver}
+                })
+                if(update.rowsAffected ===0)return null;
                 const result = await db.execute({
-                    sql: 'select messages.id, users.name, messages.sender, messages.receiver, messages.messages, messages.created_at from messages inner join users on messages.sender = users.username where (messages.sender = :username and messages.receiver = :receiver) or (messages.sender = :receiver and messages.receiver = :username) order by messages.created_at asc',
+                    sql: 'select messages.id, users.name, messages.sender, messages.receiver, messages.messages, messages.created_at, messages.edited from messages inner join users on messages.sender = users.username where (messages.sender = :username and messages.receiver = :receiver) or (messages.sender = :receiver and messages.receiver = :username) order by messages.created_at asc',
                     args: { username: input.username, receiver: input.receiver }
                 })
                 return result.rows.length > 0 ? result.rows : null
@@ -274,14 +279,14 @@ export class MessagesModel {
         const { id, messages, username} = input;
         try {
             const result = await db.execute({
-                sql: 'select id from messages where id = :id and sender = :username',
+                sql: 'select id, edited from messages where id = :id and sender = :username',
                 args: { username, id }
             })
             if (result === null || result === undefined || result.rows.length === 0) {
                 return null;
             }
             const update = await db.execute({
-                sql: 'update messages set messages = :messages where id = :id and sender = :username',
+                sql: 'update messages set messages = :messages, edited = 1 where id = :id and sender = :username',
                 args: { messages, id, username }
             })
             if (!update || update.rowsAffected === 0) {
