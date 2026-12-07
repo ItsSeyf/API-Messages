@@ -32,7 +32,7 @@ await db.execute('Create table if not exists users ( id integer primary key auto
 await db.execute('Create unique index if not exists I_username on users(username)')
 
 await db.execute(
-    'Create table if not exists messages ( id integer primary key autoincrement,sender Varchar(100), receiver varchar(100), messages text, created_at text, edited integer default 0, viewed integer default 0)')
+    'Create table if not exists messages ( id integer primary key autoincrement,sender Varchar(100), receiver varchar(100), messages text, created_at text, edited integer default 0, viewed integer default 0, constraint fk_sender foreign key (sender) references users(username), constraint fk_receiver foreign key (receiver) references users(username))')
 
 await db.execute(
     'Create table if not exists blocked ( id integer primary key autoincrement, username varchar(100), blocked_user varchar(100), constraint fk_blocked foreign key (username) references users(username), constraint fk_blockedU foreign key (blocked_user) references users(username))')
@@ -371,7 +371,7 @@ export class MessagesModel {
                 from: 'onboarding@resend.dev',
                 to: result.rows[0].email,
                 subject: 'Password Reset',
-                html: `<a href=${token}><strong>Click on this to reset your password!</strong>!</a> </br> <p><strong> This link is available for only 15 minutes</strong></p> `
+                html: `<a href=${process.env.URL_RESEND}?token=${token}><strong>Click on this to reset your password!</strong>!</a> </br> <p><strong> This link is available for only 15 minutes</strong></p> `
             })
             if (error) {
                 await db.execute({
@@ -416,8 +416,13 @@ export class MessagesModel {
     }
     static async changeAccountDetails({ input }) {
         try {
-            const { username } = input;
+            const { username } = input ;
             const { newPassowrd, email, name } = input.data;
+            const user = await db.execute({
+                sql: 'select username from users where username = :username',
+                args: { username }
+            })
+            
             if (newPassowrd !== undefined && newPassowrd !== null) {
                 const hashedpassword = await bcrypt.hash(newPassowrd, 10);
                 const result = await db.execute({

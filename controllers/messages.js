@@ -140,7 +140,7 @@ export class MessagesController {
     static async getResetLink(req, res) {
         const { username } = req.body
         if (!username) {
-            return res.status(400).json({ messsage: 'The information is incomplete' })
+            return res.status(404).json({ messsage: 'User not found' })
         }
         const result = await MessagesModel.getResetlink({ username });
         if (result === null) {
@@ -149,7 +149,11 @@ export class MessagesController {
         return res.status(200).json({ message: 'Email sent' });
     }
     static async resetPassword(req, res) {
-        const { token, password } = req.body
+        const {password } = req.body
+        const {token} = req.query;
+        if(!token){
+            return res.status(400).json({ messsage: 'The information is incomplete' })
+        }
         if (!password) {
             return res.status(400).json({ messsage: 'The information is incomplete' })
         }
