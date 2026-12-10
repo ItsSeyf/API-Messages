@@ -1,7 +1,7 @@
 import cors from 'cors'
 import jwt from 'jsonwebtoken';
 export const acceptedOrigins=[
-    'http://192.168.137.126:5173',
+    'http://192.168.31.182:5173',
     'http://localhost:5173',
     'https://chat.sofisticcode.com',
     'https://frontend-messages.onrender.com'

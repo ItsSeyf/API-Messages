@@ -165,7 +165,7 @@ export class MessagesController {
     }
     static async changeAccountDetails(req, res) {
         const { username } = req.user;
-        const result = await MessagesModel.changePassword({ input: { username, data: req.body } })
+        const result = await MessagesModel.changeAccountDetails({ input: { username, data: req.body } })
         if (result === null) {
             return res.status(500).json({ message: 'Error changing the account details' })
         }

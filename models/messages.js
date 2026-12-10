@@ -46,9 +46,9 @@ export class MessagesModel {
             if (input.username && input.receiver) {
                 const update = await db.execute({
                     sql: 'update messages set viewed = 1 where sender=:receiver and viewed = 0 and receiver = :sender',
-                    args: {username: input.username, receiver: input.receiver}
+                    args: { username: input.username, receiver: input.receiver }
                 })
-                if(update.rowsAffected ===0)return null;
+                if (update.rowsAffected === 0) return null;
                 const result = await db.execute({
                     sql: 'select messages.id, users.name, messages.sender, messages.receiver, messages.messages, messages.created_at, messages.edited from messages inner join users on messages.sender = users.username where (messages.sender = :username and messages.receiver = :receiver) or (messages.sender = :receiver and messages.receiver = :username) order by messages.created_at asc',
                     args: { username: input.username, receiver: input.receiver }
@@ -62,8 +62,8 @@ export class MessagesModel {
         }
     }
     static async create({ input }) {
-        const {username} = input;
-        const {receiver, messages, created_at } = input.data
+        const { username } = input;
+        const { receiver, messages, created_at } = input.data
         try {
             const isblocked = await db.execute({
                 sql: 'select * from blocked where (username = :sender and blocked_user = :receiver) or (username = :receiver and blocked_user = :sender)',
@@ -92,9 +92,9 @@ export class MessagesModel {
                 return null;
             }
             const message = await db.execute({
-                    sql: 'select messages.id, users.name, messages.sender, messages.receiver, messages.messages, messages.created_at from messages inner join users on messages.sender = users.username where messages.id = :id order by messages.created_at desc',
-                    args: { id: result.lastInsertRowid }
-                })
+                sql: 'select messages.id, users.name, messages.sender, messages.receiver, messages.messages, messages.created_at from messages inner join users on messages.sender = users.username where messages.id = :id order by messages.created_at desc',
+                args: { id: result.lastInsertRowid }
+            })
             channel.sendToQueue(queue, Buffer.from(JSON.stringify(message.rows[0])), {
                 persistent: true,
             });
@@ -118,7 +118,7 @@ export class MessagesModel {
     static async createAgenda({ input }) {
         const { username, receiver } = input
         try {
-            if(username === receiver){
+            if (username === receiver) {
                 return null;
             }
             const isblocked = await db.execute({
@@ -138,7 +138,7 @@ export class MessagesModel {
             })
             const person = await db.execute({
                 sql: 'select username, name from users where username = :person',
-                args: {person: receiver}
+                args: { person: receiver }
             })
             return result.rowsAffected > 0 ? person.rows[0] : null;
         } catch (e) {
@@ -157,21 +157,21 @@ export class MessagesModel {
                 const date = new Date();
                 await db.execute({
                     sql: 'update users set login_date = :date where username = :username',
-                    agrs: {date, username}
+                    agrs: { date, username }
                 })
                 return 0;
             }
-            if(result.rows[0].login_date !== undefined && result.rows[0].login_date !== null){
+            if (result.rows[0].login_date !== undefined && result.rows[0].login_date !== null) {
                 const now = new Date();
                 const before = new Date(result.rows[0].login_date);
-                if(hours(before, now)=== false){
+                if (hours(before, now) === false) {
                     return 0;
-                }else{
+                } else {
                     const result = await db.execute({
                         sql: 'update users set login_failed = 0, login_date=null where username = :username',
-                        agrs: {username}
+                        agrs: { username }
                     })
-                    if(result.rowsAffected===0){
+                    if (result.rowsAffected === 0) {
                         return null;
                     }
                 }
@@ -189,7 +189,7 @@ export class MessagesModel {
                 })
                 return null;
             }
-            const createdtoken = token({username: usuario.rows[0].username, id: usuario.rows[0].id });
+            const createdtoken = token({ username: usuario.rows[0].username, id: usuario.rows[0].id });
             return createdtoken;
         } catch (e) {
             console.error(e)
@@ -243,7 +243,7 @@ export class MessagesModel {
                 sql: 'select id, username, password from users where username = :username',
                 args: { username: username }
             })
-            const createdtoken = token({username: user.rows[0].username, id: user.rows[0].id });
+            const createdtoken = token({ username: user.rows[0].username, id: user.rows[0].id });
             result.token = createdtoken;
             return result;
         } catch (e) {
@@ -276,7 +276,7 @@ export class MessagesModel {
         }
     }
     static async editMessage({ input }) {
-        const { id, messages, username} = input;
+        const { id, messages, username } = input;
         try {
             const result = await db.execute({
                 sql: 'select id, edited from messages where id = :id and sender = :username',
@@ -336,9 +336,9 @@ export class MessagesModel {
                 } else {
                     const result = await db.execute({
                         sql: 'update users set resets = 0, resets_date = null where username = :username',
-                        args: {username}
+                        args: { username }
                     })
-                    if(result.rowsAffected===0){
+                    if (result.rowsAffected === 0) {
                         return null;
                     }
                 }
@@ -346,7 +346,7 @@ export class MessagesModel {
             if (result.rows.length === 0 || !result.rows[0].email) {
                 return null;
             }
-            if(result.rows[0].resets >2){
+            if (result.rows[0].resets > 2) {
                 const date = new Date();
                 await db.execute({
                     sql: 'update users set resets_date = :date where username =:username',
@@ -395,9 +395,9 @@ export class MessagesModel {
             const { id } = data;
             const clear = await db.execute({
                 sql: 'update users set login_failed=0 where id=:id',
-                args: {id}
+                args: { id }
             })
-            if(clear.rowsAffected===0){
+            if (clear.rowsAffected === 0) {
                 return null;
             }
             const hashedpassword = await bcrypt.hash(password, 10)
@@ -416,29 +416,36 @@ export class MessagesModel {
     }
     static async changeAccountDetails({ input }) {
         try {
-            const { username } = input ;
-            const { newPassowrd, email, name } = input.data;
+            const { username } = input;
+            const { name, email, newPassword } = input.data;
             const user = await db.execute({
-                sql: 'select username from users where username = :username',
+                sql: 'select username, name, email from users where username = :username',
                 args: { username }
             })
-            
-            if (newPassowrd !== undefined && newPassowrd !== null) {
-                const hashedpassword = await bcrypt.hash(newPassowrd, 10);
-                const result = await db.execute({
-                    sql: 'update users set password = :password, name = :name, email =:email where username = :username',
-                    args: { password: hashedpassword, name, email, username }
-                })
-                if (result.rowsAffected === 0) {
-                    return null;
-                }
+            if (user.rows.length === 0) {
+                return null;
             }
             if (!email && !name) {
                 return null;
             }
+            if (newPassword !== undefined && newPassword !== null && newPassword !== '') {
+                const hashedpassword = await bcrypt.hash(newPassword, 10);
+                const result = await db.execute({
+                    sql: 'update users set name = :name, email = :email, password = :hashedpassword where username = :username',
+                    args: { name, email, hashedpassword, username }
+                })
+                console.log(result)
+                if (result.rowsAffected === 0) {
+                    return null;
+                }
+                return 1;
+            }
+            if (user.rows[0].name === name && user.rows[0].email === email) {
+                return null;
+            }
             const result = await db.execute({
-                sql: 'update users set name = :name, email =:email where username = :username',
-                agrs: { name, email, username }
+                sql: 'update users set name = :name, email = :email where username = :username',
+                args: { name, email, username }
             })
             if (result.rowsAffected === 0) {
                 return null;
@@ -452,7 +459,7 @@ export class MessagesModel {
     static async getAccountDetails({ username }) {
         try {
             const result = await db.execute({
-                sql: 'select username, name, email from users where username =: username',
+                sql: 'select username, name, email from users where username = :username',
                 args: { username }
             })
             if (result.rows.length === 0) {
