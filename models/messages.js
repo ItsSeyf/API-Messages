@@ -15,7 +15,7 @@ const db = createClient({
     authToken: process.env.DB_TOKEN
 })
 
-const token = (input) => {
+const createtoken = (input) => {
     if (input.fa === 0) {
         return jwt.sign(
             { id: input.id, username: input.username },
@@ -198,8 +198,8 @@ export class MessagesModel {
                 })
                 return null;
             }
-            const createdtoken = token({ username: usuario.rows[0].username, id: usuario.rows[0].id, fa: result.rows[0].fa });
-            return { token: createdtoken, fa: result.rows[0]['2fa'] === 1 ? true : false };
+            const createdtoken = createtoken({ username: usuario.rows[0].username, id: usuario.rows[0].id, fa: result.rows[0].fa });
+            return { token: createdtoken, fa: result.rows[0].fa === 1 ? true : false };
         } catch (e) {
             console.error(e)
             return null;
@@ -252,7 +252,7 @@ export class MessagesModel {
                 sql: 'select id, username, password from users where username = :username',
                 args: { username: username }
             })
-            const createdtoken = token({ username: user.rows[0].username, id: user.rows[0].id });
+            const createdtoken = createtoken({ username: user.rows[0].username, id: user.rows[0].id, fa: 0 });
             result.token = createdtoken;
             return result;
         } catch (e) {
@@ -468,7 +468,7 @@ export class MessagesModel {
     static async getAccountDetails({ username }) {
         try {
             const result = await db.execute({
-                sql: 'select username, name, email from users where username = :username',
+                sql: 'select username, name, email, fa from users where username = :username',
                 args: { username }
             })
             if (result.rows.length === 0) {
@@ -480,9 +480,8 @@ export class MessagesModel {
             return null;
         }
     }
-    static async enable2fa({ input }) {
+    static async enable2fa({ username }) {
         try {
-            const { username } = input;
             const user = await db.execute({
                 sql: 'select fa, secret from users where username =:username',
                 args: { username }
@@ -490,6 +489,7 @@ export class MessagesModel {
             if (user.rows.length === 0) {
                 return null;
             }
+            if(user.rows[0].fa===1) return null;
             const secret = generateSecret();
             const uri = generateURI({ secret, label: username, issuer: 'MessagesApp' });
             const qrCode = await QRCode.toDataURL(uri);
@@ -499,7 +499,7 @@ export class MessagesModel {
             const authTag = cipher.getAuthTag();
             const encryptedSecret = `${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted.toString('hex')}`;
             const update = await db.execute({
-                sql: 'update users set fa = 1, secret = :secret where username =:username',
+                sql: 'update users set secret = :secret where username =:username',
                 args: { username, secret: encryptedSecret }
             })
             if (update.rowsAffected === 0) {
@@ -523,7 +523,7 @@ export class MessagesModel {
             const [ivHex, authTagHex, encryptedHex] = user.rows[0].secret.split(':');
             const decipher = crypto.createDecipheriv(
                 'aes-256-gcm',
-                KEY,
+                Buffer.from(process.env.SECRET_FA, 'hex'),
                 Buffer.from(ivHex, 'hex')
             );
             decipher.setAuthTag(Buffer.from(authTagHex, 'hex'));
@@ -542,7 +542,7 @@ export class MessagesModel {
                 if (result.rowsAffected === 0) return null;
                 return 1;
             }
-            const createdtoken = token({ username: usuario.rows[0].username, id: usuario.rows[0].id, fa: result.rows[0].fa });
+            const createdtoken = createtoken({ username: user.rows[0].username, id: user.rows[0].id, fa: 0 });
             return createdtoken
         } catch (e) {
             console.error(e);

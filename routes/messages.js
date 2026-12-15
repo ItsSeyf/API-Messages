@@ -42,4 +42,4 @@ messagesRouter.patch('/account', MessagesController.changeAccountDetails)
 
 messagesRouter.get('/account', MessagesController.getAccountDetails)
 
-messagesRouter.post('/enable2fa', MessagesController.enable2fa)
+messagesRouter.get('/enable2fa', MessagesController.enable2fa)

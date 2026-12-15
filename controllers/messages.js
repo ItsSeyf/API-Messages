@@ -47,13 +47,13 @@ export class MessagesController {
                 path: '/',
                 maxAge: 1000 * 60 * 2
             })
-                .status(200).json({ message: fa })
+                .status(200).json({ message: true })
         }
     }
     static async verify2FA(req, res) {
         const { username } = req.user;
-        const { code } = req.body;
-        const result = await MessagesModel.verify2FA({ input: { username, code } })
+        const { token } = req.body;
+        const result = await MessagesModel.verify2FA({ input: { username, data: {token} } })
         if (result === null) {
             return res.status(401).json({ error: 'Invalid code' })
         }
