@@ -24,21 +24,50 @@ export class MessagesController {
     }
     static async login(req, res) {
         const { username, password } = req.body;
-        const result = await MessagesModel.login({ input: { username, password } })
-        if (result) {
-            return res.cookie('access_token', result, {
+        const { token, fa } = await MessagesModel.login({ input: { username, password } })
+        if (token && fa === false) {
+            return res.cookie('access_token', token, {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === 'production',
                 sameSite: 'lax',
                 path: '/',
                 maxAge: 1000 * 60 * 60 * 2
             })
-                .status(200).json({ message: 'Success' })
-        } else if (result === 0) {
+                .status(200).json({ message: fa })
+        } else if (token === 0) {
             return res.status(403).json({ message: 'Login blocked' })
-        } else {
+        } else if (!token && !fa) {
             return res.status(404).json({ error: 'User not found' })
         }
+        if (token && fa === true) {
+            return res.cookie('access_token', token, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'lax',
+                path: '/',
+                maxAge: 1000 * 60 * 2
+            })
+                .status(200).json({ message: fa })
+        }
+    }
+    static async verify2FA(req, res) {
+        const { username } = req.user;
+        const { code } = req.body;
+        const result = await MessagesModel.verify2FA({ input: { username, code } })
+        if (result === null) {
+            return res.status(401).json({ error: 'Invalid code' })
+        }
+        if(req.user?.fa===true){
+            return res.cookie('access_token', result, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'lax',
+            path: '/',
+            maxAge: 1000 * 60 * 60 * 2
+        })
+            .status(200).json({ message: '2FA verified' })
+        }
+        return res.status(200).json({message: '2FA Enabled'})
     }
     static async register(req, res) {
         const { username, name, password, email } = req.body
@@ -149,9 +178,9 @@ export class MessagesController {
         return res.status(200).json({ message: 'Email sent' });
     }
     static async resetPassword(req, res) {
-        const {password } = req.body
-        const {token} = req.query;
-        if(!token){
+        const { password } = req.body
+        const { token } = req.query;
+        if (!token) {
             return res.status(400).json({ messsage: 'The information is incomplete' })
         }
         if (!password) {
@@ -176,6 +205,14 @@ export class MessagesController {
         const result = await MessagesModel.getAccountDetails({ username })
         if (result === null) {
             return res.status(404).json({ message: 'Error getting the details' })
+        }
+        return res.status(200).json(result)
+    }
+    static async enable2fa(req, res){
+        const {username} = req.user;
+        const result = await MessagesModel.enable2fa({username })
+        if(result=== null){
+            return res.status(500).json({message: 'Error enabling 2FA. Try again later'})
         }
         return res.status(200).json(result)
     }

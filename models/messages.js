@@ -1,8 +1,11 @@
 import { createClient } from "@libsql/client"
 import { connection } from '../config/config.js'
+import crypto from 'node:crypto'
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken';
 import { Resend } from 'resend';
+import { generateSecret, generateURI, verify } from 'otplib'
+import QRCode from 'qrcode'
 
 const queue = 'MessageQueue';
 const { channel } = await connection(queue);
@@ -13,10 +16,16 @@ const db = createClient({
 })
 
 const token = (input) => {
+    if (input.fa === 0) {
+        return jwt.sign(
+            { id: input.id, username: input.username },
+            process.env.SECRET_KEY,
+            { expiresIn: '24h' });
+    }
     return jwt.sign(
-        { id: input.id, username: input.username },
+        { id: input.id, username: input.username, fa: true },
         process.env.SECRET_KEY,
-        { expiresIn: '24h' });
+        { expiresIn: '5m' });
 }
 
 const hours = (fecha1, fecha2) => {
@@ -27,7 +36,7 @@ const hours = (fecha1, fecha2) => {
     return diff >= milliseconds;
 }
 
-await db.execute('Create table if not exists users ( id integer primary key autoincrement,username Varchar(100), name varchar(50), password text, email text, login_failed integer default 0, login_date text, resets integer default 0, resets_date text)')
+await db.execute('Create table if not exists users ( id integer primary key autoincrement,username Varchar(100), name varchar(50), password text, email text, login_failed integer default 0, login_date text, resets integer default 0, resets_date text, fa integer default 0,secret text, constraint I_username unique (username), constraint I_email unique (email))')
 
 await db.execute('Create unique index if not exists I_username on users(username)')
 
@@ -150,7 +159,7 @@ export class MessagesModel {
         const { username, password } = input
         try {
             const result = await db.execute({
-                sql: 'select login_failed from users where username = :username',
+                sql: 'select login_failed, fa from users where username = :username',
                 args: { username }
             })
             if (result.rows[0].login_failed > 4) {
@@ -189,8 +198,8 @@ export class MessagesModel {
                 })
                 return null;
             }
-            const createdtoken = token({ username: usuario.rows[0].username, id: usuario.rows[0].id });
-            return createdtoken;
+            const createdtoken = token({ username: usuario.rows[0].username, id: usuario.rows[0].id, fa: result.rows[0].fa });
+            return { token: createdtoken, fa: result.rows[0]['2fa'] === 1 ? true : false };
         } catch (e) {
             console.error(e)
             return null;
@@ -466,6 +475,75 @@ export class MessagesModel {
                 return null;
             }
             return result.rows[0];
+        } catch (e) {
+            console.error(e);
+            return null;
+        }
+    }
+    static async enable2fa({ input }) {
+        try {
+            const { username } = input;
+            const user = await db.execute({
+                sql: 'select fa, secret from users where username =:username',
+                args: { username }
+            })
+            if (user.rows.length === 0) {
+                return null;
+            }
+            const secret = generateSecret();
+            const uri = generateURI({ secret, label: username, issuer: 'MessagesApp' });
+            const qrCode = await QRCode.toDataURL(uri);
+            const iv = crypto.randomBytes(12);
+            const cipher = crypto.createCipheriv('aes-256-gcm', Buffer.from(process.env.SECRET_FA, 'hex'), iv);
+            const encrypted = Buffer.concat([cipher.update(secret, 'utf8'), cipher.final()]);
+            const authTag = cipher.getAuthTag();
+            const encryptedSecret = `${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted.toString('hex')}`;
+            const update = await db.execute({
+                sql: 'update users set fa = 1, secret = :secret where username =:username',
+                args: { username, secret: encryptedSecret }
+            })
+            if (update.rowsAffected === 0) {
+                return null;
+            }
+            return { qrCode, secret };
+        } catch (e) {
+            console.error(e);
+            return null;
+        }
+    }
+    static async verify2FA({ input }) {
+        const { username } = input;
+        const { token } = input.data;
+        try {
+            const user = await db.execute({
+                sql: 'select username, fa, secret from users where username =:username',
+                args: { username }
+            })
+            if (user.rows.length===0 || user.rows[0].username === null || user.rows[0].username === undefined) return null;
+            const [ivHex, authTagHex, encryptedHex] = user.rows[0].secret.split(':');
+            const decipher = crypto.createDecipheriv(
+                'aes-256-gcm',
+                KEY,
+                Buffer.from(ivHex, 'hex')
+            );
+            decipher.setAuthTag(Buffer.from(authTagHex, 'hex'));
+
+            const decrypted = Buffer.concat([
+                decipher.update(Buffer.from(encryptedHex, 'hex')),
+                decipher.final(),
+            ]);
+            const { valid } = await verify({ secret: decrypted.toString('utf8'), token })
+            if (!valid) return null;
+            if (user.rows[0].fa === 0) {
+                const result = await db.execute({
+                    sql: 'update users set fa =1 where username =:username',
+                    args: {username}
+                })
+                if (result.rowsAffected === 0) return null;
+                return 1;
+            }
+            const createdtoken = token({ username: usuario.rows[0].username, id: usuario.rows[0].id, fa: result.rows[0].fa });
+            return createdtoken
         } catch (e) {
             console.error(e);
             return null;

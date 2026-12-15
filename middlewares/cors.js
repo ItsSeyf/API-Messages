@@ -18,13 +18,32 @@ export const corsMiddleware=({accepted_origins= acceptedOrigins}={})=>cors({
     credentials: true
 })
 
+export const faMiddleware=(req,res,next)=>{
+    const token = req.cookies?.access_token;
+    if(!token){
+        return res.status(401).json({error: 'Token required'})
+    }
+    try{
+        const user=jwt.verify(token, process.env.SECRET_KEY);
+        req.user=user;
+        return next();
+    }catch{
+        res.clearCookie('access_token')
+        return res.status(401).json({error: 'Invalid token'})
+    }
+}
+
 export const tokenisvalid=(req, res, next)=>{
     const token = req.cookies?.access_token;
     if(!token){
         return res.status(401).json({error: 'Token required'})
     }
     try{
-        req.user=jwt.verify(token, process.env.SECRET_KEY);
+        const user=jwt.verify(token, process.env.SECRET_KEY);
+        if(user?.fa===true){
+            return res.status(401).json({error: '2FA required'})
+        }
+        req.user=user;
         return next();
     }catch{
         res.clearCookie('access_token')

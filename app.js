@@ -6,6 +6,7 @@ import {messagesRouter} from './routes/messages.js'
 import {consumeMessages} from './messages/consumeMessages.js'
 import cookieParser from 'cookie-parser';
 import jwt from 'jsonwebtoken';
+import {apiLimiter} from './middlewares/rateLimiters.js'
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -50,6 +51,8 @@ app.use(json())
 app.use(corsMiddleware())
 app.use(cookieParser());
 app.disable('x-powered-by');
+
+app.use(apiLimiter);
 
 app.use('/messages', messagesRouter)
 
