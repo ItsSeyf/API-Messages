@@ -24,7 +24,12 @@ export class MessagesController {
     }
     static async login(req, res) {
         const { username, password } = req.body;
-        const { token, fa } = await MessagesModel.login({ input: { username, password } })
+        const result = await MessagesModel.login({ input: { username, password } })
+        if(result === 0){
+            return res.status(403).json({ message: 'Login blocked' })
+        }
+        if(result === null) return res.status(404).json({ error: 'Username or password is incorrect' })
+        const {token,fa}= result
         if (token && fa === false) {
             return res.cookie('access_token', token, {
                 httpOnly: true,
@@ -34,10 +39,6 @@ export class MessagesController {
                 maxAge: 1000 * 60 * 60 * 2
             })
                 .status(200).json({ message: fa })
-        } else if (token === 0) {
-            return res.status(403).json({ message: 'Login blocked' })
-        } else if (!token && !fa) {
-            return res.status(404).json({ error: 'User not found' })
         }
         if (token && fa === true) {
             return res.cookie('access_token', token, {

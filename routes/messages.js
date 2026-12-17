@@ -1,7 +1,6 @@
 import { Router } from "express";
 import {MessagesController} from "../controllers/messages.js";
 import {tokenisvalid, faMiddleware} from "../middlewares/cors.js"
-import { MessagesModel } from "../models/messages.js";
 import { authLimiter } from "../middlewares/rateLimiters.js";
 
 export const messagesRouter=Router();
@@ -10,9 +9,9 @@ messagesRouter.post('/login', authLimiter, MessagesController.login);
 
 messagesRouter.post('/register',authLimiter, MessagesController.register);
 
-messagesRouter.get('/reset',authLimiter, MessagesModel.getResetlink)
+messagesRouter.post('/reset',authLimiter, MessagesController.getResetLink)
 
-messagesRouter.post('/reset', authLimiter, MessagesModel.resetpassword)
+messagesRouter.post('/resetpassword', authLimiter, MessagesController.resetPassword)
 
 messagesRouter.post('/verifyfa', faMiddleware, MessagesController.verify2FA)
 

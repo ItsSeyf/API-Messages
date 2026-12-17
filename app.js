@@ -44,9 +44,12 @@ io.on('connection',(socket)=>{
         return;
     }
     socket.join(`user:${username}`);
+    socket.on('chat:message', (payload, ack)=>{
+        io.to(`user:${payload.person}`).emit('message:viewed')
+        ack?.({ok:true});
+    })
 } )
 app.set('io', io);
-
 app.use(json())
 app.use(corsMiddleware())
 app.use(cookieParser());

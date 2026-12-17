@@ -15,6 +15,11 @@ const db = createClient({
     authToken: process.env.DB_TOKEN
 })
 
+const usernamevalid = (username) => {
+        if (typeof username !== "string") return false;
+        return /^\w{2, 20}$/.test(username);
+    }
+
 const createtoken = (input) => {
     if (input.fa === 0) {
         return jwt.sign(
@@ -53,13 +58,12 @@ export class MessagesModel {
     static async getALL({ input }) {
         try {
             if (input.username && input.receiver) {
-                const update = await db.execute({
-                    sql: 'update messages set viewed = 1 where sender=:receiver and viewed = 0 and receiver = :sender',
+                await db.execute({
+                    sql: 'update messages set viewed = 1 where sender=:username and viewed = 0 and receiver = :receiver',
                     args: { username: input.username, receiver: input.receiver }
                 })
-                if (update.rowsAffected === 0) return null;
                 const result = await db.execute({
-                    sql: 'select messages.id, users.name, messages.sender, messages.receiver, messages.messages, messages.created_at, messages.edited from messages inner join users on messages.sender = users.username where (messages.sender = :username and messages.receiver = :receiver) or (messages.sender = :receiver and messages.receiver = :username) order by messages.created_at asc',
+                    sql: 'select messages.id, messages.sender, messages.receiver, messages.messages, messages.created_at, messages.edited, messages.viewed from messages where (messages.sender = :username and messages.receiver = :receiver) or (messages.sender = :receiver and messages.receiver = :username) order by messages.created_at asc',
                     args: { username: input.username, receiver: input.receiver }
                 })
                 return result.rows.length > 0 ? result.rows : null
@@ -100,14 +104,11 @@ export class MessagesModel {
             if (result === undefined || result === null || result.rowsAffected === 0) {
                 return null;
             }
-            const message = await db.execute({
-                sql: 'select messages.id, users.name, messages.sender, messages.receiver, messages.messages, messages.created_at from messages inner join users on messages.sender = users.username where messages.id = :id order by messages.created_at desc',
-                args: { id: result.lastInsertRowid }
-            })
-            channel.sendToQueue(queue, Buffer.from(JSON.stringify(message.rows[0])), {
+            const id= Number(result.lastInsertRowid)
+            channel.sendToQueue(queue, Buffer.from(JSON.stringify({id, sender:username, receiver,messages, created_at, viewed: 0})), {
                 persistent: true,
             });
-            return message.rows[0];
+            return {id, sender: username, receiver,messages, created_at, viewed: 0};
         } catch (e) {
             console.error(e)
         }
@@ -229,9 +230,10 @@ export class MessagesModel {
         const { username, password, name, email } = input
         const hashedpassword = await bcrypt.hash(password, 10)
         try {
+            if(!usernamevalid(username)) return null;
             const usuario = await db.execute({
-                sql: 'select username, password from users where username = :username',
-                args: { username: username }
+                sql: 'select username,email, password from users where username = :username or email =:email',
+                args: { username, email }
             })
             if (usuario.rows.length > 0) {
                 return null
@@ -359,38 +361,38 @@ export class MessagesModel {
                 const date = new Date();
                 await db.execute({
                     sql: 'update users set resets_date = :date where username =:username',
-                    args: { username: result.rows[0].username, date }
+                    args: { username, date }
                 })
                 return null;
             }
             const update = await db.execute({
                 sql: 'update users set resets = resets +1 where username = :username',
-                args: { username: result.rows[0].username }
+                args: { username}
             })
             if (update.rowsAffected === 0) return null;
             const token = jwt.sign({
-                user_id: result.rows[0].id,
+                id: result.rows[0].id,
                 type: "password_reset"
-            }, process.env.SECRET_KEY, {
+            }, process.env.SECRET_RESET, {
                 expiresIn: '15m'
             }
             )
             const resend = new Resend(process.env.URL_RESEND)
             const { data, error } = resend.emails.send({
-                from: 'onboarding@resend.dev',
+                from: 'PasswordReset <TSTChat@resend.dev>',
                 to: result.rows[0].email,
                 subject: 'Password Reset',
-                html: `<a href=${process.env.URL_RESEND}?token=${token}><strong>Click on this to reset your password!</strong>!</a> </br> <p><strong> This link is available for only 15 minutes</strong></p> `
+                html: `<a href=${process.env.URL_RESET}?token=${token}><strong>Click on this to reset your password!</strong>!</a> </br> <p><strong> This link is available for only 15 minutes</strong></p> `
             })
             if (error) {
                 await db.execute({
                     sql: 'update users set resets = resets -1 where username = :username',
-                    args: { username: result.rows[0].username }
+                    args: { username }
                 })
                 console.error(error);
                 return null;
             }
-            console.log(data);
+            console.log({data});
             return 1;
         } catch (e) {
             console.error(e);
@@ -401,6 +403,7 @@ export class MessagesModel {
         const { token, password } = input;
         try {
             const data = jwt.verify(token, process.env.SECRET_RESET)
+            console.log(data)
             const { id } = data;
             const clear = await db.execute({
                 sql: 'update users set login_failed=0 where id=:id',
