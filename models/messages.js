@@ -553,4 +553,17 @@ export class MessagesModel {
             return null;
         }
     }
+    static async delete2FA({username}){
+        try{
+            const result = await db.execute({
+                sql: 'update users set secret=null, fa=0 where username=:username',
+                args: {username}
+            })
+            if(result.rowsAffected===0)return null;
+            return 1;
+        }catch(e){
+            console.error(e);
+            return null;
+        }
+    }
 }

@@ -217,4 +217,12 @@ export class MessagesController {
         }
         return res.status(200).json(result)
     }
+    static async delete2fa(req, res){
+        const {username}=req.user;
+        const result = await MessagesModel.delete2FA({username})
+        if(result ===null){
+            return res.status(500).json({message: 'Error deleting your 2FA'})
+        }
+        return res.status(200).json({message: 'ok'})
+    }
 }

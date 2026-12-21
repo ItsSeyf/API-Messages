@@ -42,3 +42,5 @@ messagesRouter.patch('/account', MessagesController.changeAccountDetails)
 messagesRouter.get('/account', MessagesController.getAccountDetails)
 
 messagesRouter.get('/enable2fa', MessagesController.enable2fa)
+
+messagesRouter.delete('/delete2fa', MessagesController.delete2fa)
