@@ -17,7 +17,7 @@ const db = createClient({
 
 const usernamevalid = (username) => {
         if (typeof username !== "string") return false;
-        return /^\w{2, 20}$/.test(username);
+        return /^\w{2,20}$/.test(username);
     }
 
 const createtoken = (input) => {
