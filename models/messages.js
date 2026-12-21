@@ -500,7 +500,7 @@ export class MessagesModel {
             }
             if(user.rows[0].fa===1) return null;
             const secret = generateSecret();
-            const uri = generateURI({ secret, label: username, issuer: 'MessagesApp' });
+            const uri = generateURI({ secret, label: username, issuer: 'TSTChat' });
             const qrCode = await QRCode.toDataURL(uri);
             const iv = crypto.randomBytes(12);
             const cipher = crypto.createCipheriv('aes-256-gcm', Buffer.from(process.env.SECRET_FA, 'hex'), iv);
@@ -528,6 +528,7 @@ export class MessagesModel {
                 sql: 'select username, fa, secret from users where username =:username',
                 args: { username }
             })
+            console.log('hola')
             if (user.rows.length===0 || user.rows[0].username === null || user.rows[0].username === undefined) return null;
             const [ivHex, authTagHex, encryptedHex] = user.rows[0].secret.split(':');
             const decipher = crypto.createDecipheriv(
@@ -541,8 +542,10 @@ export class MessagesModel {
                 decipher.update(Buffer.from(encryptedHex, 'hex')),
                 decipher.final(),
             ]);
+            console.log('hola2')
             const { valid } = await verify({ secret: decrypted.toString('utf8'), token })
             if (!valid) return null;
+            console.log('hola3')
             if (user.rows[0].fa === 0) {
                 const result = await db.execute({
                     sql: 'update users set fa =1 where username =:username',

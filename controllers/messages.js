@@ -56,6 +56,7 @@ export class MessagesController {
         const { token } = req.body;
         const result = await MessagesModel.verify2FA({ input: { username, data: {token} } })
         if (result === null) {
+            console.log('hola4')
             return res.status(401).json({ error: 'Invalid code' })
         }
         if(req.user?.fa===true){
