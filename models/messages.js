@@ -525,10 +525,9 @@ export class MessagesModel {
         const { token } = input.data;
         try {
             const user = await db.execute({
-                sql: 'select username, fa, secret from users where username =:username',
+                sql: 'select id, username, fa, secret from users where username =:username',
                 args: { username }
             })
-            console.log('hola')
             if (user.rows.length===0 || user.rows[0].username === null || user.rows[0].username === undefined) return null;
             const [ivHex, authTagHex, encryptedHex] = user.rows[0].secret.split(':');
             const decipher = crypto.createDecipheriv(
@@ -542,10 +541,8 @@ export class MessagesModel {
                 decipher.update(Buffer.from(encryptedHex, 'hex')),
                 decipher.final(),
             ]);
-            console.log('hola2')
             const { valid } = await verify({ secret: decrypted.toString('utf8'), token })
             if (!valid) return null;
-            console.log('hola3')
             if (user.rows[0].fa === 0) {
                 const result = await db.execute({
                     sql: 'update users set fa =1 where username =:username',
