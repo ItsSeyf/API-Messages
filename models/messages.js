@@ -78,6 +78,7 @@ export class MessagesModel {
         const { username } = input;
         const { receiver, messages, created_at } = input.data
         try {
+            if(messages.length>=700) return null;
             const isblocked = await db.execute({
                 sql: 'select * from blocked where (username = :sender and blocked_user = :receiver) or (username = :receiver and blocked_user = :sender)',
                 args: { sender: username, receiver }
