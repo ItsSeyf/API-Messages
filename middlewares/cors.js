@@ -21,6 +21,7 @@ export const corsMiddleware=({accepted_origins= acceptedOrigins}={})=>cors({
 export const faMiddleware=(req,res,next)=>{
     const token = req.cookies?.access_token;
     if(!token){
+        console.log('no hay token')
         return res.status(401).json({error: 'Token required'})
     }
     try{
