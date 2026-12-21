@@ -27,7 +27,8 @@ export const faMiddleware=(req,res,next)=>{
         const user=jwt.verify(token, process.env.SECRET_KEY);
         req.user=user;
         return next();
-    }catch{
+    }catch(e){
+        console.log(e)
         res.clearCookie('access_token')
         return res.status(401).json({error: 'Invalid token'})
     }
