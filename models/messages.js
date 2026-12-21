@@ -21,6 +21,7 @@ const usernamevalid = (username) => {
     }
 
 const createtoken = (input) => {
+    if(input.username === null || input.id === null || input.username === undefined || input.id === undefined || input.fa===undefined || input.fa===null) return null;
     if (input.fa === 0) {
         return jwt.sign(
             { id: input.id, username: input.username },
@@ -229,7 +230,6 @@ export class MessagesModel {
     }
     static async register({ input }) {
         const { username, password, name, email } = input
-        console.log(typeof username)
         const hashedpassword = await bcrypt.hash(password, 10)
         try {
             if(!usernamevalid(username)) return null;
@@ -238,7 +238,6 @@ export class MessagesModel {
                 args: { username, email }
             })
             if (usuario.rows.length > 0) {
-                console.log('hola?')
                 return null
             }
             const result = await db.execute({
@@ -251,14 +250,12 @@ export class MessagesModel {
                 }
             })
             if (result === undefined || result === null || result.rowsAffected === 0) {
-                console.log('hola?2')
                 return null;
             }
             const user = await db.execute({
                 sql: 'select id, username, password from users where username = :username',
                 args: { username: username }
             })
-            console.log('hola3')
             const createdtoken = createtoken({ username: user.rows[0].username, id: user.rows[0].id, fa: 0 });
             result.token = createdtoken;
             if(createdtoken=== null || createdtoken===undefined){
