@@ -60,7 +60,7 @@ export class MessagesModel {
         try {
             if (input.username && input.receiver) {
                 await db.execute({
-                    sql: 'update messages set viewed = 1 where sender=:username and viewed = 0 and receiver = :receiver',
+                    sql: 'update messages set viewed = 1 where receiver=:username and viewed = 0 and sender = :receiver',
                     args: { username: input.username, receiver: input.receiver }
                 })
                 const result = await db.execute({
